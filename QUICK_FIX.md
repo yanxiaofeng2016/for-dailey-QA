@@ -1,15 +1,56 @@
 # 500.perlbench_r 错误快速修复指南
 
+## ⚠️ 重要：首先检查 GLIBC 版本问题
+
+**根据错误日志，最可能的原因是 GLIBC 版本不匹配**。请先运行：
+
+```bash
+./check-glibc-compatibility.sh
+```
+
+如果确认是 GLIBC 问题，请参考 `glibc-version-mismatch-analysis.md` 进行修复。
+
 ## 快速诊断
 
 运行诊断脚本：
 ```bash
+# GLIBC 兼容性检查（优先）
+./check-glibc-compatibility.sh
+
+# 系统资源诊断
 ./diagnose-perlbench-errors.sh
 ```
 
 ## 常见问题及快速解决方案
 
-### 问题 1: 内存不足（最常见）
+### 问题 0: GLIBC 版本不匹配（最可能 - 已确认）
+
+**症状**: GCC 无法运行，错误信息显示 `GLIBC_2.38' not found` 或类似
+
+**快速修复**:
+```bash
+# 方案 A: 在当前系统上重新编译 GCC 12（推荐）
+cd /tmp
+wget https://gcc.gnu.org/releases/gcc-12.1.0/gcc-12.1.0.tar.xz
+tar xf gcc-12.1.0.tar.xz
+cd gcc-12.1.0
+./contrib/download_prerequisites
+mkdir build && cd build
+../configure --prefix=/home/yxf/speccpu/work/gcc12 \
+    --enable-languages=c,c++,fortran --disable-multilib
+make -j$(nproc)
+make install
+
+# 方案 B: 使用系统 GCC（如果版本足够）
+# 修改 SPEC CPU 配置文件，将 CC 指向系统 GCC
+which gcc
+gcc --version
+
+# 方案 C: 使用容器环境
+docker run -it --rm -v /home/yxf/speccpu:/workspace ubuntu:22.04
+```
+
+### 问题 1: 内存不足
 
 **症状**: 多个副本（特别是高编号副本）同时失败
 

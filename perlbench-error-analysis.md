@@ -14,7 +14,30 @@ Error: 1x500.perlbench_r
 
 ## 可能的原因
 
-### 1. 内存不足（最可能）
+### 0. GLIBC 版本不匹配（最可能 - 已确认）
+
+**⚠️ 重要发现**：根据错误日志，GCC 12 无法运行，因为系统 GLIBC 版本不满足要求：
+
+```
+/home/yxf/speccpu/work/gcc12/bin/gcc: /lib64/libc.so.6: version `GLIBC_2.38' not found
+/home/yxf/speccpu/work/gcc12/bin/gcc: /lib64/libc.so.6: version `GLIBC_2.35' not found
+```
+
+- **症状**：GCC 无法启动，导致所有编译和测试失败
+- **原因**：GCC 12 是在较新的系统上编译的（需要 GLIBC 2.38+），但运行系统的 GLIBC 版本较旧
+- **影响**：这是导致 500.perlbench_r 失败的根本原因
+- **检查方法**：
+  ```bash
+  # 运行 GLIBC 兼容性检查脚本
+  ./check-glibc-compatibility.sh
+  
+  # 或手动检查
+  ldd --version
+  /home/yxf/speccpu/work/gcc12/bin/gcc --version
+  ```
+- **解决方案**：参见 `glibc-version-mismatch-analysis.md`
+
+### 1. 内存不足
 - **症状**：多个副本同时失败，特别是在高编号副本（245-255）上
 - **原因**：SPECrate 测试会并行运行多个副本，每个副本都需要大量内存
 - **检查方法**：
@@ -179,7 +202,23 @@ perl -v
 
 ## 下一步行动
 
-1. 首先检查系统资源（内存、磁盘、进程数）
-2. 查看详细的错误日志以确定具体失败原因
-3. 根据诊断结果应用相应的解决方案
-4. 如果问题持续，考虑联系 SPEC CPU 支持或查看社区论坛
+**⚠️ 优先处理 GLIBC 版本问题**：
+
+1. **首先运行 GLIBC 兼容性检查**：
+   ```bash
+   ./check-glibc-compatibility.sh
+   ```
+
+2. **根据检查结果解决 GLIBC 问题**（参见 `glibc-version-mismatch-analysis.md`）：
+   - 选项 A：在当前系统上重新编译 GCC 12（推荐）
+   - 选项 B：使用系统自带的 GCC（如果版本足够）
+   - 选项 C：在兼容的容器环境中运行
+
+3. **解决 GLIBC 问题后，重新运行 SPEC CPU 测试**
+
+4. 如果 GLIBC 问题已解决但测试仍然失败，再检查其他可能的原因：
+   - 系统资源（内存、磁盘、进程数）
+   - 查看详细的错误日志
+   - 根据诊断结果应用相应的解决方案
+
+5. 如果问题持续，考虑联系 SPEC CPU 支持或查看社区论坛
